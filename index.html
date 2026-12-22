@@ -363,6 +363,28 @@
       $("blocksContainer").appendChild(wrap);
     }
 
+    function resetBlocksToDefault() {
+      $("blocksContainer").innerHTML = "";
+      addBlock("09:00", "事務", "");
+      addBlock("13:00", "販売", "");
+    }
+
+    function clearForm() {
+      $("workDate").value = new Date().toISOString().slice(0, 10);
+      $("staff").value = "";
+      $("customerCount").value = "0";
+      $("startTime").value = "09:00";
+      $("endTime").value = "18:00";
+      $("breakMin").value = "60";
+      $("salesNote").value = "";
+      $("officeNote").value = "";
+      $("handoverNote").value = "";
+      $("extraNote").value = "";
+      Object.keys(sketches).forEach(k => delete sketches[k]);
+      document.querySelectorAll(".sketch-preview").forEach(img => { img.src = ""; img.style.display = "none"; });
+      resetBlocksToDefault();
+    }
+
     function getQueue() { return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); }
     function setQueue(q) {
       localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
@@ -449,8 +471,7 @@
       fillSelect($("startTime"), TIME_OPTS, "09:00");
       fillSelect($("endTime"), TIME_OPTS, "18:00");
       fillSelect($("customerCount"), Array.from({ length: 101 }, (_, i) => i), 0);
-      addBlock("09:00", "事務", "");
-      addBlock("13:00", "販売", "");
+      resetBlocksToDefault();
 
       const latest = localStorage.getItem(HANDOVER_KEY);
       if (latest) $("latestHandover").textContent = latest;
@@ -521,7 +542,8 @@
           const msg = `${payload.workDate}（${payload.staff}）：${payload.handoverNote || payload.extraNote || "特記事項なし"}`;
           localStorage.setItem(HANDOVER_KEY, msg);
           $("latestHandover").textContent = msg;
-          alert("保存しました。PCのスプレッドシートを確認してください。");
+          clearForm();
+          alert("保存しました。入力欄をクリアしました。");
         } catch {
           const q = getQueue();
           q.push(payload);
@@ -530,15 +552,7 @@
         }
       };
 
-      $("clearBtn").onclick = () => {
-        $("staff").value = "";
-        $("salesNote").value = "";
-        $("officeNote").value = "";
-        $("handoverNote").value = "";
-        $("extraNote").value = "";
-        Object.keys(sketches).forEach(k => delete sketches[k]);
-        document.querySelectorAll(".sketch-preview").forEach(img => { img.src = ""; img.style.display = "none"; });
-      };
+      $("clearBtn").onclick = clearForm;
     }
     init();
   </script>
