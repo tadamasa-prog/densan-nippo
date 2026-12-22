@@ -70,9 +70,17 @@
       background: var(--accent-soft);
       border-color: #93c5fd;
     }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
     label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .label-title { font-size: 13px; font-weight: 700; color: var(--muted); }
     input, select, textarea {
       font: inherit;
       font-size: 16px;
@@ -82,33 +90,60 @@
       background: #fff;
       color: var(--text);
     }
-    textarea { min-height: 88px; }
+    textarea { min-height: 88px; width: 100%; }
+    .staff-controls {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+    .block-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+      background: #fafafa;
+    }
     .block-row {
       display: grid;
-      grid-template-columns: 120px 130px 1fr 84px;
+      grid-template-columns: 116px 140px 1fr auto auto;
       gap: 8px;
-      margin-bottom: 8px;
       align-items: center;
     }
-    @media (max-width: 640px) {
-      .block-row { grid-template-columns: 1fr 1fr; }
+    @media (max-width: 720px) {
+      .block-row { grid-template-columns: 1fr 1fr auto auto; }
       .block-row .memo { grid-column: 1 / -1; }
     }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
     button {
       font: inherit;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 700;
-      padding: 12px 16px;
+      padding: 8px 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: #fff;
       color: var(--text);
       cursor: pointer;
-      min-height: 46px;
+      min-height: 40px;
+      white-space: nowrap;
     }
-    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.mini {
+      font-size: 12px;
+      padding: 5px 9px;
+      min-height: 32px;
+      border-radius: 8px;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; padding: 12px 20px; min-height: 46px; }
     button.danger { background: #fef2f2; border-color: #fca5a5; color: var(--danger); }
+    button.sketch-btn { background: #f8fafc; border-color: #94a3b8; color: #0f172a; }
     .sketch-preview { max-height: 110px; border: 1px solid var(--border); border-radius: 8px; margin-top: 6px; display: none; }
     .modal {
       position: fixed; inset: 0; background: rgba(0,0,0,.55);
@@ -138,15 +173,12 @@
       <h2>1. 基本情報・勤務時間</h2>
       <div class="grid-3">
         <label>日付<input type="date" id="workDate" /></label>
-        <label>担当者（5名）
-          <select id="staff">
-            <option value="">-- 選択してください --</option>
-            <option value="佐藤（男）">佐藤（男）</option>
-            <option value="鈴木（女）">鈴木（女）</option>
-            <option value="高橋（女）">高橋（女）</option>
-            <option value="田中（女）">田中（女）</option>
-            <option value="伊藤（女）">伊藤（女）</option>
-          </select>
+        <label>担当者
+          <select id="staff"></select>
+          <div class="staff-controls">
+            <button type="button" class="mini" id="addStaffBtn">＋ 担当者を追加</button>
+            <button type="button" class="mini danger" id="removeStaffBtn">選択中を削除</button>
+          </div>
         </label>
         <label>来客・接客数<select id="customerCount"></select></label>
       </div>
@@ -166,33 +198,55 @@
     </section>
 
     <section class="card">
-      <h2>2. 業務ブロック（始めた時間・区分）</h2>
+      <h2>2. 業務ブロック（始めた時間・区分・手書き）</h2>
       <div id="blocksContainer"></div>
-      <button type="button" id="addBlockBtn">＋ ブロックを追加</button>
+      <div class="toolbar-row">
+        <button type="button" id="addBlockBtn">＋ ブロックを追加</button>
+        <button type="button" id="addCategoryBtn">＋ 項目を追加</button>
+      </div>
     </section>
 
     <section class="card">
       <h2>3. 報告・引き継ぎ・手書き</h2>
       <div class="grid-2">
-        <label>販売・売上・在庫メモ
+        <div>
+          <div class="label-row">
+            <span class="label-title">販売・売上・在庫メモ</span>
+            <button type="button" class="sketch-btn" onclick="openSketch('salesNote', '販売メモ')">手書き</button>
+          </div>
           <textarea id="salesNote"></textarea>
-          <button type="button" onclick="openSketch('salesNote')">手書きで書く</button>
           <img id="preview_salesNote" class="sketch-preview" alt="販売手書き" />
-        </label>
-        <label>事務処理・未完了メモ
+        </div>
+        <div>
+          <div class="label-row">
+            <span class="label-title">事務処理・未完了メモ</span>
+            <button type="button" class="sketch-btn" onclick="openSketch('officeNote', '事務メモ')">手書き</button>
+          </div>
           <textarea id="officeNote"></textarea>
-          <button type="button" onclick="openSketch('officeNote')">手書きで書く</button>
           <img id="preview_officeNote" class="sketch-preview" alt="事務手書き" />
-        </label>
+        </div>
       </div>
-      <label style="margin-top:12px;">他スタッフへの引き継ぎ（最重要）
-        <textarea id="handoverNote"></textarea>
-        <button type="button" onclick="openSketch('handoverNote')">手書きで書く</button>
-        <img id="preview_handoverNote" class="sketch-preview" alt="引き継ぎ手書き" />
-      </label>
+      <div class="grid-2" style="margin-top:12px;">
+        <div>
+          <div class="label-row">
+            <span class="label-title">他スタッフへの引き継ぎ（最重要）</span>
+            <button type="button" class="sketch-btn" onclick="openSketch('handoverNote', '引き継ぎ')">手書き</button>
+          </div>
+          <textarea id="handoverNote"></textarea>
+          <img id="preview_handoverNote" class="sketch-preview" alt="引き継ぎ手書き" />
+        </div>
+        <div>
+          <div class="label-row">
+            <span class="label-title">追加項目・その他メモ</span>
+            <button type="button" class="sketch-btn" onclick="openSketch('extraNote', '追加項目')">手書き</button>
+          </div>
+          <textarea id="extraNote"></textarea>
+          <img id="preview_extraNote" class="sketch-preview" alt="追加項目手書き" />
+        </div>
+      </div>
 
       <div class="actions">
-        <button type="button" class="primary" id="submitBtn">スプレッドシートへ送信</button>
+        <button type="button" class="primary" id="submitBtn">保存</button>
         <button type="button" class="danger" id="clearBtn">入力クリア</button>
       </div>
     </section>
@@ -214,6 +268,10 @@
     const GAS_URL = "https://script.google.com/macros/s/AKfycbyX-AKIlngwFnUIRNcLECrHURPKtz8zqYUJzf-Zh047Y-yDzbGX-AKwnaxv4D2so8xI/exec";
     const QUEUE_KEY = "nippo_queue_v1";
     const HANDOVER_KEY = "nippo_latest_handover_v1";
+    const CATEGORIES_KEY = "nippo_categories_v1";
+    const STAFF_KEY = "nippo_staff_v1";
+    const DEFAULT_CATEGORIES = ["事務", "販売", "休憩"];
+    const DEFAULT_STAFF = ["佐藤（男）", "鈴木（女）", "高橋（女）", "田中（女）", "伊藤（女）"];
 
     const TIME_OPTS = [];
     for (let h = 7; h <= 22; h++) for (const m of [0, 15, 30, 45]) {
@@ -221,8 +279,56 @@
     }
     const $ = (id) => document.getElementById(id);
     const sketches = {};
-    let currentField = null;
+    let currentKey = null;
+    let currentLabel = null;
     let drawing = false;
+    let blockSeq = 0;
+
+    function getStaffList() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STAFF_KEY) || "null");
+        if (Array.isArray(saved) && saved.length) return saved;
+      } catch {}
+      return [...DEFAULT_STAFF];
+    }
+
+    function saveStaffList(list) {
+      localStorage.setItem(STAFF_KEY, JSON.stringify(list));
+    }
+
+    function renderStaffSelect(selectedValue = "") {
+      const list = getStaffList();
+      const sel = $("staff");
+      sel.innerHTML =
+        `<option value="">-- 選択してください --</option>` +
+        list.map(name => `<option value="${name}">${name}</option>`).join("");
+      if (selectedValue && list.includes(selectedValue)) {
+        sel.value = selectedValue;
+      }
+    }
+
+    function getCategories() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CATEGORIES_KEY) || "null");
+        if (Array.isArray(saved) && saved.length) return saved;
+      } catch {}
+      return [...DEFAULT_CATEGORIES];
+    }
+
+    function saveCategories(cats) {
+      localStorage.setItem(CATEGORIES_KEY, JSON.stringify(cats));
+    }
+
+    function refreshCategorySelects(newSelectedId = null, newValue = null) {
+      const cats = getCategories();
+      document.querySelectorAll(".b-cat").forEach(sel => {
+        const cur = (newSelectedId && sel.closest(".block-box")?.dataset.blockId === newSelectedId && newValue)
+          ? newValue
+          : sel.value;
+        sel.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join("");
+        if (cats.includes(cur)) sel.value = cur;
+      });
+    }
 
     function fillSelect(el, list, def) {
       el.innerHTML = list.map(v => `<option value="${v}">${v}</option>`).join("");
@@ -230,20 +336,31 @@
     }
 
     function addBlock(start = "09:00", category = "事務", memo = "") {
-      const div = document.createElement("div");
-      div.className = "block-row";
-      div.innerHTML = `
-        <select class="b-start">${TIME_OPTS.map(t => `<option ${t===start?"selected":""}>${t}</option>`).join("")}</select>
-        <select class="b-cat">
-          <option ${category==="販売"?"selected":""}>販売</option>
-          <option ${category==="事務"?"selected":""}>事務</option>
-          <option ${category==="休憩"?"selected":""}>休憩</option>
-        </select>
-        <input class="memo b-memo" type="text" placeholder="内容" value="${memo}" />
-        <button type="button" class="danger b-del">削除</button>
+      const id = `block_${++blockSeq}`;
+      const cats = getCategories();
+      const wrap = document.createElement("div");
+      wrap.className = "block-box";
+      wrap.dataset.blockId = id;
+      wrap.innerHTML = `
+        <div class="block-row">
+          <select class="b-start">${TIME_OPTS.map(t => `<option ${t===start?"selected":""}>${t}</option>`).join("")}</select>
+          <select class="b-cat">${cats.map(c => `<option value="${c}" ${c===category?"selected":""}>${c}</option>`).join("")}</select>
+          <input class="memo b-memo" type="text" placeholder="内容" value="${memo}" />
+          <button type="button" class="sketch-btn b-sketch">手書き</button>
+          <button type="button" class="danger b-del">削除</button>
+        </div>
+        <img class="sketch-preview b-preview" alt="ブロック手書き" />
       `;
-      div.querySelector(".b-del").onclick = () => div.remove();
-      $("blocksContainer").appendChild(div);
+      wrap.querySelector(".b-del").onclick = () => {
+        delete sketches[id];
+        wrap.remove();
+      };
+      wrap.querySelector(".b-sketch").onclick = () => {
+        const cat = wrap.querySelector(".b-cat").value;
+        const st = wrap.querySelector(".b-start").value;
+        openSketch(id, `業務_${st}_${cat}`);
+      };
+      $("blocksContainer").appendChild(wrap);
     }
 
     function getQueue() { return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); }
@@ -296,13 +413,16 @@
     canvas.addEventListener("pointermove", e => { if (!drawing) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
     window.addEventListener("pointerup", () => drawing = false);
 
-    window.openSketch = (field) => {
-      currentField = field;
+    window.openSketch = (key, label = "手書きメモ") => {
+      currentKey = key;
+      currentLabel = label;
+      $("sketchTitle").textContent = `手書きメモ（${label}）`;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (sketches[field]) {
+      const existing = sketches[key]?.dataUrl;
+      if (existing) {
         const img = new Image();
         img.onload = () => ctx.drawImage(img, 0, 0);
-        img.src = sketches[field];
+        img.src = existing;
       }
       $("sketchModal").classList.add("open");
     };
@@ -310,15 +430,22 @@
     $("closePadBtn").onclick = () => $("sketchModal").classList.remove("open");
     $("saveSketchBtn").onclick = () => {
       const url = canvas.toDataURL("image/png");
-      sketches[currentField] = url;
-      const img = $(`preview_${currentField}`);
-      img.src = url;
-      img.style.display = "block";
+      sketches[currentKey] = { field: currentKey, label: currentLabel, dataUrl: url };
+      const fixedPreview = $(`preview_${currentKey}`);
+      if (fixedPreview) {
+        fixedPreview.src = url;
+        fixedPreview.style.display = "block";
+      } else {
+        const box = document.querySelector(`.block-box[data-block-id="${currentKey}"]`);
+        const img = box?.querySelector(".b-preview");
+        if (img) { img.src = url; img.style.display = "block"; }
+      }
       $("sketchModal").classList.remove("open");
     };
 
     function init() {
       $("workDate").value = new Date().toISOString().slice(0, 10);
+      renderStaffSelect();
       fillSelect($("startTime"), TIME_OPTS, "09:00");
       fillSelect($("endTime"), TIME_OPTS, "18:00");
       fillSelect($("customerCount"), Array.from({ length: 101 }, (_, i) => i), 0);
@@ -329,12 +456,47 @@
       if (latest) $("latestHandover").textContent = latest;
       setQueue(getQueue());
 
-      $("addBlockBtn").onclick = () => addBlock("15:00", "販売", "");
+      $("addStaffBtn").onclick = () => {
+        const name = (prompt("追加する担当者名を入力してください（例：山本）") || "").trim();
+        if (!name) return;
+        const list = getStaffList();
+        if (!list.includes(name)) {
+          list.push(name);
+          saveStaffList(list);
+        }
+        renderStaffSelect(name);
+      };
+
+      $("removeStaffBtn").onclick = () => {
+        const current = $("staff").value;
+        if (!current) return alert("削除する担当者をプルダウンから選択してください。");
+        const list = getStaffList();
+        if (list.length <= 1) return alert("担当者が1名のみのため削除できません。");
+        if (!confirm(`「${current}」を担当者一覧から削除しますか？`)) return;
+        const nextList = list.filter(name => name !== current);
+        saveStaffList(nextList);
+        renderStaffSelect("");
+      };
+
+      $("addBlockBtn").onclick = () => addBlock("15:00", getCategories()[0] || "事務", "");
+      $("addCategoryBtn").onclick = () => {
+        const name = (prompt("追加する項目名を入力してください（例：窯詰め、梱包、清掃）") || "").trim();
+        if (!name) return;
+        const cats = getCategories();
+        if (!cats.includes(name)) {
+          cats.push(name);
+          saveCategories(cats);
+        }
+        const lastBlock = document.querySelector(".block-box:last-of-type");
+        const lastId = lastBlock?.dataset.blockId || null;
+        refreshCategorySelects(lastId, name);
+      };
       $("retryBtn").onclick = flushQueue;
 
       $("submitBtn").onclick = async () => {
         if (!$("staff").value) return alert("担当者を選択してください。");
-        const blocks = [...document.querySelectorAll(".block-row")].map(r => ({
+        const blocks = [...document.querySelectorAll(".block-box")].map(r => ({
+          id: r.dataset.blockId,
           start: r.querySelector(".b-start").value,
           category: r.querySelector(".b-cat").value,
           memo: r.querySelector(".b-memo").value.trim()
@@ -350,15 +512,16 @@
           salesNote: $("salesNote").value.trim(),
           officeNote: $("officeNote").value.trim(),
           handoverNote: $("handoverNote").value.trim(),
-          sketches: Object.entries(sketches).map(([field, dataUrl]) => ({ field, dataUrl }))
+          extraNote: $("extraNote").value.trim(),
+          sketches: Object.values(sketches)
         };
 
         try {
           await sendPayload(payload);
-          const msg = `${payload.workDate}（${payload.staff}）：${payload.handoverNote || "特記事項なし"}`;
+          const msg = `${payload.workDate}（${payload.staff}）：${payload.handoverNote || payload.extraNote || "特記事項なし"}`;
           localStorage.setItem(HANDOVER_KEY, msg);
           $("latestHandover").textContent = msg;
-          alert("送信しました。PCのスプレッドシートを確認してください。");
+          alert("保存しました。PCのスプレッドシートを確認してください。");
         } catch {
           const q = getQueue();
           q.push(payload);
@@ -372,11 +535,9 @@
         $("salesNote").value = "";
         $("officeNote").value = "";
         $("handoverNote").value = "";
-        Object.keys(sketches).forEach(k => {
-          delete sketches[k];
-          const img = $(`preview_${k}`);
-          if (img) { img.src = ""; img.style.display = "none"; }
-        });
+        $("extraNote").value = "";
+        Object.keys(sketches).forEach(k => delete sketches[k]);
+        document.querySelectorAll(".sketch-preview").forEach(img => { img.src = ""; img.style.display = "none"; });
       };
     }
     init();
