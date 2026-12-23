@@ -1,128 +1,559 @@
-const HANDOVER_IMG_KEY = "nippo_latest_handover_img_v1";
-
-function loadImage(src) {
-  return new Promise((resolve) => {
-    if (!src) return resolve(null);
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
-}
-
-function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
-  const chars = String(text || "").split("");
-  let line = "";
-  let curY = y;
-  for (const ch of chars) {
-    if (ch === "\n") {
-      ctx.fillText(line, x, curY);
-      line = "";
-      curY += lineHeight;
-      continue;
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>業務日報（タブレット送信版）</title>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #4b5563;
+      --border: #cbd5e1;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --danger: #b91c1c;
+      --ok: #047857;
     }
-    const test = line + ch;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      ctx.fillText(line, x, curY);
-      line = ch;
-      curY += lineHeight;
-    } else {
-      line = test;
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 16px;
     }
-  }
-  if (line) {
-    ctx.fillText(line, x, curY);
-    curY += lineHeight;
-  }
-  return curY;
-}
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    .queue-pill {
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .queue-pill.ok { background: #d1fae5; color: var(--ok); }
+    main {
+      max-width: 920px;
+      margin: 16px auto 64px;
+      padding: 0 12px;
+      display: grid;
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+      border-left: 5px solid var(--accent);
+      padding-left: 10px;
+    }
+    .handover {
+      background: var(--accent-soft);
+      border-color: #93c5fd;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .label-title { font-size: 13px; font-weight: 700; color: var(--muted); }
+    input, select, textarea {
+      font: inherit;
+      font-size: 16px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+    }
+    textarea { min-height: 88px; width: 100%; }
+    .staff-controls {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+    .block-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+      background: #fafafa;
+    }
+    .block-row {
+      display: grid;
+      grid-template-columns: 116px 140px 1fr auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+    @media (max-width: 720px) {
+      .block-row { grid-template-columns: 1fr 1fr auto auto; }
+      .block-row .memo { grid-column: 1 / -1; }
+    }
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    button {
+      font: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      min-height: 40px;
+      white-space: nowrap;
+    }
+    button.mini {
+      font-size: 12px;
+      padding: 5px 9px;
+      min-height: 32px;
+      border-radius: 8px;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; padding: 12px 20px; min-height: 46px; }
+    button.danger { background: #fef2f2; border-color: #fca5a5; color: var(--danger); }
+    button.sketch-btn { background: #f8fafc; border-color: #94a3b8; color: #0f172a; }
+    .sketch-preview { max-height: 110px; border: 1px solid var(--border); border-radius: 8px; margin-top: 6px; display: none; }
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,.55);
+      display: none; align-items: center; justify-content: center; padding: 12px; z-index: 50;
+    }
+    .modal.open { display: flex; }
+    .modal-box { background: #fff; border-radius: 12px; padding: 14px; width: 100%; max-width: 720px; }
+    canvas { width: 100%; height: 280px; border: 2px solid var(--border); border-radius: 8px; touch-action: none; background: #fff; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>業務日報（タブレット送信版）</h1>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <span id="queueBadge" class="queue-pill ok">未送信: 0件</span>
+      <button type="button" id="retryBtn">未送信を再送</button>
+    </div>
+  </header>
 
-async function buildSummaryPng(payload) {
-  const width = 1080;
-  const sketchItems = Array.isArray(payload.sketches) ? payload.sketches : [];
-  const blockCount = Array.isArray(payload.blocks) ? payload.blocks.length : 0;
-  const height = 680 + blockCount * 42 + sketchItems.length * 240;
+  <main>
+    <section class="card handover">
+      <strong>直近の引き継ぎ事項</strong>
+      <div id="latestHandover" style="margin-top:6px;">履歴なし</div>
+    </section>
 
-  const c = document.createElement("canvas");
-  c.width = width;
-  c.height = height;
-  const g = c.getContext("2d");
+    <section class="card">
+      <h2>1. 基本情報・勤務時間</h2>
+      <div class="grid-3">
+        <label>日付<input type="date" id="workDate" /></label>
+        <label>担当者
+          <select id="staff"></select>
+          <div class="staff-controls">
+            <button type="button" class="mini" id="addStaffBtn">＋ 担当者を追加</button>
+            <button type="button" class="mini danger" id="removeStaffBtn">選択中を削除</button>
+          </div>
+        </label>
+        <label>来客・接客数<select id="customerCount"></select></label>
+      </div>
+      <div class="grid-3" style="margin-top:12px;">
+        <label>始業時刻<select id="startTime"></select></label>
+        <label>終業時刻<select id="endTime"></select></label>
+        <label>休憩時間
+          <select id="breakMin">
+            <option value="0">0分</option>
+            <option value="30">30分</option>
+            <option value="45">45分</option>
+            <option value="60" selected>60分</option>
+            <option value="90">90分</option>
+          </select>
+        </label>
+      </div>
+    </section>
 
-  g.fillStyle = "#ffffff";
-  g.fillRect(0, 0, width, height);
+    <section class="card">
+      <h2>2. 業務ブロック（始めた時間・区分・手書き）</h2>
+      <div id="blocksContainer"></div>
+      <div class="toolbar-row">
+        <button type="button" id="addBlockBtn">＋ ブロックを追加</button>
+        <button type="button" id="addCategoryBtn">＋ 項目を追加</button>
+      </div>
+    </section>
 
-  g.fillStyle = "#111827";
-  g.font = "bold 28px sans-serif";
-  g.fillText("業務日報（まとめPNG）", 36, 54);
+    <section class="card">
+      <h2>3. 報告・引き継ぎ・手書き</h2>
+      <div class="grid-2">
+        <div>
+          <div class="label-row">
+            <span class="label-title">販売・売上・在庫メモ</span>
+            <button type="button" class="sketch-btn" onclick="openSketch('salesNote', '販売メモ')">手書き</button>
+          </div>
+          <textarea id="salesNote"></textarea>
+          <img id="preview_salesNote" class="sketch-preview" alt="販売手書き" />
+        </div>
+        <div>
+          <div class="label-row">
+            <span class="label-title">事務処理・未完了メモ</span>
+            <button type="button" class="sketch-btn" onclick="openSketch('officeNote', '事務メモ')">手書き</button>
+          </div>
+          <textarea id="officeNote"></textarea>
+          <img id="preview_officeNote" class="sketch-preview" alt="事務手書き" />
+        </div>
+      </div>
+      <div class="grid-2" style="margin-top:12px;">
+        <div>
+          <div class="label-row">
+            <span class="label-title">他スタッフへの引き継ぎ（最重要）</span>
+            <button type="button" class="sketch-btn" onclick="openSketch('handoverNote', '引き継ぎ')">手書き</button>
+          </div>
+          <textarea id="handoverNote"></textarea>
+          <img id="preview_handoverNote" class="sketch-preview" alt="引き継ぎ手書き" />
+        </div>
+        <div>
+          <div class="label-row">
+            <span class="label-title">追加項目・その他メモ</span>
+            <button type="button" class="sketch-btn" onclick="openSketch('extraNote', '追加項目')">手書き</button>
+          </div>
+          <textarea id="extraNote"></textarea>
+          <img id="preview_extraNote" class="sketch-preview" alt="追加項目手書き" />
+        </div>
+      </div>
 
-  g.font = "20px sans-serif";
-  let y = 100;
-  y = wrapText(
-    g,
-    `日付: ${payload.workDate}  /  担当: ${payload.staff}  /  勤務: ${payload.startTime}〜${payload.endTime}（休憩 ${payload.breakMin}分）  /  来客: ${payload.customerCount}`,
-    36, y, width - 72, 32
-  );
+      <div class="actions">
+        <button type="button" class="primary" id="submitBtn">保存</button>
+        <button type="button" class="danger" id="clearBtn">入力クリア</button>
+      </div>
+    </section>
+  </main>
 
-  y += 10;
-  g.font = "bold 20px sans-serif";
-  g.fillText("業務ブロック", 36, y);
-  y += 30;
-  g.font = "18px sans-serif";
-  for (const b of payload.blocks || []) {
-    y = wrapText(g, `・${b.start} [${b.category}] ${b.memo || ""}`, 48, y, width - 84, 28);
-  }
+  <div class="modal" id="sketchModal">
+    <div class="modal-box">
+      <strong id="sketchTitle">手書きメモ</strong>
+      <canvas id="pad" width="680" height="280"></canvas>
+      <div class="actions">
+        <button type="button" class="primary" id="saveSketchBtn">この手書きを添付</button>
+        <button type="button" id="clearPadBtn">消去</button>
+        <button type="button" id="closePadBtn">キャンセル</button>
+      </div>
+    </div>
+  </div>
 
-  y += 12;
-  const notes = [
-    ["販売・売上・在庫", payload.salesNote],
-    ["事務処理・未完了", payload.officeNote],
-    ["引き継ぎ", payload.handoverNote],
-    ["追加項目", payload.extraNote]
-  ];
-  for (const [title, val] of notes) {
-    if (!val) continue;
-    g.font = "bold 18px sans-serif";
-    g.fillText(`${title}:`, 36, y);
-    y += 26;
-    g.font = "18px sans-serif";
-    y = wrapText(g, val, 48, y, width - 84, 26);
-  }
+  <script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbyX-AKIlngwFnUIRNcLECrHURPKtz8zqYUJzf-Zh047Y-yDzbGX-AKwnaxv4D2so8xI/exec";
+    const QUEUE_KEY = "nippo_queue_v1";
+    const HANDOVER_KEY = "nippo_latest_handover_v1";
+    const HANDOVER_IMG_KEY = "nippo_latest_handover_img_v1";
+    const CATEGORIES_KEY = "nippo_categories_v1";
+    const STAFF_KEY = "nippo_staff_v1";
+    const DEFAULT_CATEGORIES = ["事務", "販売", "休憩"];
+    const DEFAULT_STAFF = ["佐藤（男）", "鈴木（女）", "高橋（女）", "田中（女）", "伊藤（女）"];
 
-  for (const sk of sketchItems) {
-    const img = await loadImage(sk.dataUrl);
-    if (!img) continue;
-    y += 14;
-    g.font = "bold 18px sans-serif";
-    g.fillText(`手書き: ${sk.label || sk.field}`, 36, y);
-    y += 10;
-    const drawW = width - 72;
-    const drawH = Math.min(220, (img.height / img.width) * drawW);
-    g.drawImage(img, 36, y, drawW, drawH);
-    y += drawH + 12;
-  }
+    const TIME_OPTS = [];
+    for (let h = 7; h <= 22; h++) for (const m of [0, 15, 30, 45]) {
+      TIME_OPTS.push(`${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`);
+    }
+    const $ = (id) => document.getElementById(id);
+    const sketches = {};
+    let currentKey = null;
+    let currentLabel = null;
+    let drawing = false;
+    let blockSeq = 0;
 
-  return c.toDataURL("image/png");
-}
+    function getStaffList() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STAFF_KEY) || "null");
+        if (Array.isArray(saved) && saved.length) return saved;
+      } catch {}
+      return [...DEFAULT_STAFF];
+    }
 
-function renderLatestHandover() {
-  const box = $("latestHandover");
-  const msg = localStorage.getItem(HANDOVER_KEY) || "履歴なし";
-  const imgData = localStorage.getItem(HANDOVER_IMG_KEY) || "";
-  box.innerHTML = "";
+    function saveStaffList(list) {
+      localStorage.setItem(STAFF_KEY, JSON.stringify(list));
+    }
 
-  const textEl = document.createElement("div");
-  textEl.textContent = msg;
-  box.appendChild(textEl);
+    function renderStaffSelect(selectedValue = "") {
+      const list = getStaffList();
+      const sel = $("staff");
+      sel.innerHTML =
+        `<option value="">-- 選択してください --</option>` +
+        list.map(name => `<option value="${name}">${name}</option>`).join("");
+      if (selectedValue && list.includes(selectedValue)) {
+        sel.value = selectedValue;
+      }
+    }
 
-  if (imgData) {
-    const img = document.createElement("img");
-    img.src = imgData;
-    img.alt = "直近の手書き引き継ぎ";
-    img.style.maxWidth = "100%";
-    img.style.maxHeight = "180px";
-    img.style.marginTop = "8px";
-    img.style.border = "1px solid #93c5fd";
-    img.style.borderRadius = "8px";
-    box.appendChild(img);
-  }
-}
+    function getCategories() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CATEGORIES_KEY) || "null");
+        if (Array.isArray(saved) && saved.length) return saved;
+      } catch {}
+      return [...DEFAULT_CATEGORIES];
+    }
+
+    function saveCategories(cats) {
+      localStorage.setItem(CATEGORIES_KEY, JSON.stringify(cats));
+    }
+
+    function refreshCategorySelects(newSelectedId = null, newValue = null) {
+      const cats = getCategories();
+      document.querySelectorAll(".b-cat").forEach(sel => {
+        const cur = (newSelectedId && sel.closest(".block-box")?.dataset.blockId === newSelectedId && newValue)
+          ? newValue
+          : sel.value;
+        sel.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join("");
+        if (cats.includes(cur)) sel.value = cur;
+      });
+    }
+
+    function fillSelect(el, list, def) {
+      el.innerHTML = list.map(v => `<option value="${v}">${v}</option>`).join("");
+      if (def !== undefined) el.value = def;
+    }
+
+    function addBlock(start = "09:00", category = "事務", memo = "") {
+      const id = `block_${++blockSeq}`;
+      const cats = getCategories();
+      const wrap = document.createElement("div");
+      wrap.className = "block-box";
+      wrap.dataset.blockId = id;
+      wrap.innerHTML = `
+        <div class="block-row">
+          <select class="b-start">${TIME_OPTS.map(t => `<option ${t===start?"selected":""}>${t}</option>`).join("")}</select>
+          <select class="b-cat">${cats.map(c => `<option value="${c}" ${c===category?"selected":""}>${c}</option>`).join("")}</select>
+          <input class="memo b-memo" type="text" placeholder="内容" value="${memo}" />
+          <button type="button" class="sketch-btn b-sketch">手書き</button>
+          <button type="button" class="danger b-del">削除</button>
+        </div>
+        <img class="sketch-preview b-preview" alt="ブロック手書き" />
+      `;
+      wrap.querySelector(".b-del").onclick = () => {
+        delete sketches[id];
+        wrap.remove();
+      };
+      wrap.querySelector(".b-sketch").onclick = () => {
+        const cat = wrap.querySelector(".b-cat").value;
+        const st = wrap.querySelector(".b-start").value;
+        openSketch(id, `業務_${st}_${cat}`);
+      };
+      $("blocksContainer").appendChild(wrap);
+    }
+
+    function resetBlocksToDefault() {
+      $("blocksContainer").innerHTML = "";
+      addBlock("09:00", "事務", "");
+      addBlock("13:00", "販売", "");
+    }
+
+    function clearForm() {
+      $("workDate").value = new Date().toISOString().slice(0, 10);
+      $("staff").value = "";
+      $("customerCount").value = "0";
+      $("startTime").value = "09:00";
+      $("endTime").value = "18:00";
+      $("breakMin").value = "60";
+      $("salesNote").value = "";
+      $("officeNote").value = "";
+      $("handoverNote").value = "";
+      $("extraNote").value = "";
+      Object.keys(sketches).forEach(k => delete sketches[k]);
+      document.querySelectorAll(".sketch-preview").forEach(img => { img.src = ""; img.style.display = "none"; });
+      resetBlocksToDefault();
+    }
+
+    function getQueue() { return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); }
+    function setQueue(q) {
+      localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+      const badge = $("queueBadge");
+      badge.textContent = `未送信: ${q.length}件`;
+      badge.classList.toggle("ok", q.length === 0);
+    }
+
+    function loadImage(src) {
+      return new Promise((resolve) => {
+        if (!src) return resolve(null);
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+    }
+
+    function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+      const chars = String(text || "").split("");
+      let line = "";
+      let curY = y;
+      for (const ch of chars) {
+        if (ch === "\n") {
+          ctx.fillText(line, x, curY);
+          line = "";
+          curY += lineHeight;
+          continue;
+        }
+        const test = line + ch;
+        if (ctx.measureText(test).width > maxWidth && line) {
+          ctx.fillText(line, x, curY);
+          line = ch;
+          curY += lineHeight;
+        } else {
+          line = test;
+        }
+      }
+      if (line) {
+        ctx.fillText(line, x, curY);
+        curY += lineHeight;
+      }
+      return curY;
+    }
+
+    async function buildSummaryPng(payload) {
+      const width = 1080;
+      const sketchItems = Array.isArray(payload.sketches) ? payload.sketches : [];
+      const blockCount = Array.isArray(payload.blocks) ? payload.blocks.length : 0;
+      const height = 680 + blockCount * 42 + sketchItems.length * 240;
+
+      const c = document.createElement("canvas");
+      c.width = width;
+      c.height = height;
+      const g = c.getContext("2d");
+
+      g.fillStyle = "#ffffff";
+      g.fillRect(0, 0, width, height);
+
+      g.fillStyle = "#111827";
+      g.font = "bold 28px sans-serif";
+      g.fillText("業務日報（まとめPNG）", 36, 54);
+
+      g.font = "20px sans-serif";
+      let y = 100;
+      y = wrapText(
+        g,
+        `日付: ${payload.workDate}  /  担当: ${payload.staff}  /  勤務: ${payload.startTime}〜${payload.endTime}（休憩 ${payload.breakMin}分）  /  来客: ${payload.customerCount}`,
+        36, y, width - 72, 32
+      );
+
+      y += 10;
+      g.font = "bold 20px sans-serif";
+      g.fillText("業務ブロック", 36, y);
+      y += 30;
+      g.font = "18px sans-serif";
+      for (const b of payload.blocks || []) {
+        y = wrapText(g, `・${b.start} [${b.category}] ${b.memo || ""}`, 48, y, width - 84, 28);
+      }
+
+      y += 12;
+      const notes = [
+        ["販売・売上・在庫", payload.salesNote],
+        ["事務処理・未完了", payload.officeNote],
+        ["引き継ぎ", payload.handoverNote],
+        ["追加項目", payload.extraNote]
+      ];
+      for (const [title, val] of notes) {
+        if (!val) continue;
+        g.font = "bold 18px sans-serif";
+        g.fillText(`${title}:`, 36, y);
+        y += 26;
+        g.font = "18px sans-serif";
+        y = wrapText(g, val, 48, y, width - 84, 26);
+      }
+
+      for (const sk of sketchItems) {
+        const img = await loadImage(sk.dataUrl);
+        if (!img) continue;
+        y += 14;
+        g.font = "bold 18px sans-serif";
+        g.fillText(`手書き: ${sk.label || sk.field}`, 36, y);
+        y += 10;
+        const drawW = width - 72;
+        const drawH = Math.min(220, (img.height / img.width) * drawW);
+        g.drawImage(img, 36, y, drawW, drawH);
+        y += drawH + 12;
+      }
+
+      return c.toDataURL("image/png");
+    }
+
+    function renderLatestHandover() {
+      const box = $("latestHandover");
+      const msg = localStorage.getItem(HANDOVER_KEY) || "履歴なし";
+      const imgData = localStorage.getItem(HANDOVER_IMG_KEY) || "";
+      box.innerHTML = "";
+
+      const textEl = document.createElement("div");
+      textEl.textContent = msg;
+      box.appendChild(textEl);
+
+      if (imgData) {
+        const img = document.createElement("img");
+        img.src = imgData;
+        img.alt = "直近の手書き引き継ぎ";
+        img.style.maxWidth = "100%";
+        img.style.maxHeight = "180px";
+        img.style.marginTop = "8px";
+        img.style.border = "1px solid #93c5fd";
+        img.style.borderRadius = "8px";
+        box.appendChild(img);
+      }
+    }
+
+    async function sendPayload(payload) {
+      await fetch(GAS_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+    }
+
+    async function flushQueue() {
+      const q = getQueue();
+      if (!q.length) return;
+      const remain = [];
+      for (const item of q) {
+        try {
+          await sendPayload(item);
+        } catch {
+          remain.push(item);
+        }
+      }
+      setQueue(remain);
+      alert(remain.length ? `残り ${remain.length} 件が未送信です。` : "未送信データをすべて送信しました。");
+    }
+
+    const canvas = $("pad");
+    const ctx = canvas.getContext("2d");
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#111827";
+
+    function pos(e) {
+      const r = canvas.getBoundingClientRect();
+      const pt = e.touches ? e.touches[0] : e;
+      return {
+        x: (pt.clientX - r.left) * (canvas.width / r.width),
+        y:
