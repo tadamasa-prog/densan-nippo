@@ -47,6 +47,18 @@
       color: #92400e;
     }
     .queue-pill.ok { background: #d1fae5; color: var(--ok); }
+    #errBanner {
+      display: none;
+      max-width: 920px;
+      margin: 12px auto 0;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: var(--danger);
+      font-size: 13px;
+      white-space: pre-wrap;
+    }
     main {
       max-width: 920px;
       margin: 16px auto 64px;
@@ -94,7 +106,7 @@
     .staff-controls {
       display: flex;
       gap: 6px;
-      margin-top: 4px;
+      margin-top: 6px;
       flex-wrap: wrap;
     }
     .block-box {
@@ -163,6 +175,8 @@
     </div>
   </header>
 
+  <div id="errBanner"></div>
+
   <main>
     <section class="card handover">
       <strong>直近の引き継ぎ事項</strong>
@@ -173,18 +187,21 @@
       <h2>1. 基本情報・勤務時間</h2>
       <div class="grid-3">
         <label>日付<input type="date" id="workDate" /></label>
-        <label>担当者
-          <select id="staff"></select>
+        <div>
+          <div class="label-row"><span class="label-title">担当者</span></div>
+          <select id="staff" style="width:100%;">
+            <option value="">-- 選択してください --</option>
+          </select>
           <div class="staff-controls">
             <button type="button" class="mini" id="addStaffBtn">＋ 担当者を追加</button>
             <button type="button" class="mini danger" id="removeStaffBtn">選択中を削除</button>
           </div>
-        </label>
-        <label>来客・接客数<select id="customerCount"></select></label>
+        </div>
+        <label>来客・接客数<select id="customerCount"><option value="0">0</option></select></label>
       </div>
       <div class="grid-3" style="margin-top:12px;">
-        <label>始業時刻<select id="startTime"></select></label>
-        <label>終業時刻<select id="endTime"></select></label>
+        <label>始業時刻<select id="startTime"><option value="09:00">09:00</option></select></label>
+        <label>終業時刻<select id="endTime"><option value="18:00">18:00</option></select></label>
         <label>休憩時間
           <select id="breakMin">
             <option value="0">0分</option>
@@ -265,6 +282,15 @@
   </div>
 
   <script>
+    function showError(msg) {
+      const el = document.getElementById("errBanner");
+      if (!el) return;
+      el.style.display = "block";
+      el.textContent = "画面エラー: " + msg;
+    }
+    window.addEventListener("error", (e) => showError(e.message || String(e)));
+    window.addEventListener("unhandledrejection", (e) => showError(e.reason?.message || String(e.reason)));
+
     const GAS_URL = "https://script.google.com/macros/s/AKfycbyX-AKIlngwFnUIRNcLECrHURPKtz8zqYUJzf-Zh047Y-yDzbGX-AKwnaxv4D2so8xI/exec";
     const QUEUE_KEY = "nippo_queue_v1";
     const HANDOVER_KEY = "nippo_latest_handover_v1";
@@ -275,8 +301,10 @@
     const DEFAULT_STAFF = ["佐藤（男）", "鈴木（女）", "高橋（女）", "田中（女）", "伊藤（女）"];
 
     const TIME_OPTS = [];
-    for (let h = 7; h <= 22; h++) for (const m of [0, 15, 30, 45]) {
-      TIME_OPTS.push(`${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`);
+    for (let h = 7; h <= 22; h++) {
+      for (const m of [0, 15, 30, 45]) {
+        TIME_OPTS.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+      }
     }
     const $ = (id) => document.getElementById(id);
     const sketches = {};
@@ -285,55 +313,53 @@
     let drawing = false;
     let blockSeq = 0;
 
-    function getStaffList() {
+    function safeJsonGet(key, fallback) {
       try {
-        const saved = JSON.parse(localStorage.getItem(STAFF_KEY) || "null");
-        if (Array.isArray(saved) && saved.length) return saved;
-      } catch {}
-      return [...DEFAULT_STAFF];
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        return JSON.parse(raw);
+      } catch {
+        return fallback;
+      }
     }
 
+    function getStaffList() {
+      const saved = safeJsonGet(STAFF_KEY, null);
+      return Array.isArray(saved) && saved.length ? saved : [...DEFAULT_STAFF];
+    }
     function saveStaffList(list) {
       localStorage.setItem(STAFF_KEY, JSON.stringify(list));
     }
-
     function renderStaffSelect(selectedValue = "") {
       const list = getStaffList();
       const sel = $("staff");
       sel.innerHTML =
         `<option value="">-- 選択してください --</option>` +
-        list.map(name => `<option value="${name}">${name}</option>`).join("");
-      if (selectedValue && list.includes(selectedValue)) {
-        sel.value = selectedValue;
-      }
+        list.map((name) => `<option value="${name}">${name}</option>`).join("");
+      if (selectedValue && list.includes(selectedValue)) sel.value = selectedValue;
     }
 
     function getCategories() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(CATEGORIES_KEY) || "null");
-        if (Array.isArray(saved) && saved.length) return saved;
-      } catch {}
-      return [...DEFAULT_CATEGORIES];
+      const saved = safeJsonGet(CATEGORIES_KEY, null);
+      return Array.isArray(saved) && saved.length ? saved : [...DEFAULT_CATEGORIES];
     }
-
     function saveCategories(cats) {
       localStorage.setItem(CATEGORIES_KEY, JSON.stringify(cats));
     }
-
     function refreshCategorySelects(newSelectedId = null, newValue = null) {
       const cats = getCategories();
-      document.querySelectorAll(".b-cat").forEach(sel => {
+      document.querySelectorAll(".b-cat").forEach((sel) => {
         const cur = (newSelectedId && sel.closest(".block-box")?.dataset.blockId === newSelectedId && newValue)
           ? newValue
           : sel.value;
-        sel.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join("");
+        sel.innerHTML = cats.map((c) => `<option value="${c}">${c}</option>`).join("");
         if (cats.includes(cur)) sel.value = cur;
       });
     }
 
     function fillSelect(el, list, def) {
-      el.innerHTML = list.map(v => `<option value="${v}">${v}</option>`).join("");
-      if (def !== undefined) el.value = def;
+      el.innerHTML = list.map((v) => `<option value="${v}">${v}</option>`).join("");
+      if (def !== undefined) el.value = String(def);
     }
 
     function addBlock(start = "09:00", category = "事務", memo = "") {
@@ -344,8 +370,8 @@
       wrap.dataset.blockId = id;
       wrap.innerHTML = `
         <div class="block-row">
-          <select class="b-start">${TIME_OPTS.map(t => `<option ${t===start?"selected":""}>${t}</option>`).join("")}</select>
-          <select class="b-cat">${cats.map(c => `<option value="${c}" ${c===category?"selected":""}>${c}</option>`).join("")}</select>
+          <select class="b-start">${TIME_OPTS.map((t) => `<option ${t === start ? "selected" : ""}>${t}</option>`).join("")}</select>
+          <select class="b-cat">${cats.map((c) => `<option value="${c}" ${c === category ? "selected" : ""}>${c}</option>`).join("")}</select>
           <input class="memo b-memo" type="text" placeholder="内容" value="${memo}" />
           <button type="button" class="sketch-btn b-sketch">手書き</button>
           <button type="button" class="danger b-del">削除</button>
@@ -381,12 +407,15 @@
       $("officeNote").value = "";
       $("handoverNote").value = "";
       $("extraNote").value = "";
-      Object.keys(sketches).forEach(k => delete sketches[k]);
-      document.querySelectorAll(".sketch-preview").forEach(img => { img.src = ""; img.style.display = "none"; });
+      Object.keys(sketches).forEach((k) => delete sketches[k]);
+      document.querySelectorAll(".sketch-preview").forEach((img) => { img.src = ""; img.style.display = "none"; });
       resetBlocksToDefault();
     }
 
-    function getQueue() { return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); }
+    function getQueue() {
+      const q = safeJsonGet(QUEUE_KEY, []);
+      return Array.isArray(q) ? q : [];
+    }
     function setQueue(q) {
       localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
       const badge = $("queueBadge");
@@ -545,15 +574,153 @@
       alert(remain.length ? `残り ${remain.length} 件が未送信です。` : "未送信データをすべて送信しました。");
     }
 
-    const canvas = $("pad");
-    const ctx = canvas.getContext("2d");
-    ctx.lineWidth = 3;
-    ctx.lineCap = "round";
-    ctx.strokeStyle = "#111827";
+    function init() {
+      try {
+        $("workDate").value = new Date().toISOString().slice(0, 10);
+        renderStaffSelect();
+        fillSelect($("startTime"), TIME_OPTS, "09:00");
+        fillSelect($("endTime"), TIME_OPTS, "18:00");
+        fillSelect($("customerCount"), Array.from({ length: 101 }, (_, i) => i), 0);
+        resetBlocksToDefault();
+        renderLatestHandover();
+        setQueue(getQueue());
 
-    function pos(e) {
-      const r = canvas.getBoundingClientRect();
-      const pt = e.touches ? e.touches[0] : e;
-      return {
-        x: (pt.clientX - r.left) * (canvas.width / r.width),
-        y:
+        const canvas = $("pad");
+        const ctx = canvas.getContext("2d");
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#111827";
+        function pos(e) {
+          const r = canvas.getBoundingClientRect();
+          const pt = e.touches ? e.touches[0] : e;
+          return {
+            x: (pt.clientX - r.left) * (canvas.width / r.width),
+            y: (pt.clientY - r.top) * (canvas.height / r.height)
+          };
+        }
+        canvas.addEventListener("pointerdown", (e) => { drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+        canvas.addEventListener("pointermove", (e) => { if (!drawing) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
+        window.addEventListener("pointerup", () => { drawing = false; });
+
+        window.openSketch = (key, label = "手書きメモ") => {
+          currentKey = key;
+          currentLabel = label;
+          $("sketchTitle").textContent = `手書きメモ（${label}）`;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          const existing = sketches[key]?.dataUrl;
+          if (existing) {
+            const img = new Image();
+            img.onload = () => ctx.drawImage(img, 0, 0);
+            img.src = existing;
+          }
+          $("sketchModal").classList.add("open");
+        };
+        $("clearPadBtn").onclick = () => ctx.clearRect(0, 0, canvas.width, canvas.height);
+        $("closePadBtn").onclick = () => $("sketchModal").classList.remove("open");
+        $("saveSketchBtn").onclick = () => {
+          const url = canvas.toDataURL("image/png");
+          sketches[currentKey] = { field: currentKey, label: currentLabel, dataUrl: url };
+          const fixedPreview = $(`preview_${currentKey}`);
+          if (fixedPreview) {
+            fixedPreview.src = url;
+            fixedPreview.style.display = "block";
+          } else {
+            const box = document.querySelector(`.block-box[data-block-id="${currentKey}"]`);
+            const img = box?.querySelector(".b-preview");
+            if (img) { img.src = url; img.style.display = "block"; }
+          }
+          $("sketchModal").classList.remove("open");
+        };
+
+        $("addStaffBtn").onclick = () => {
+          const name = (prompt("追加する担当者名を入力してください（例：山本）") || "").trim();
+          if (!name) return;
+          const list = getStaffList();
+          if (!list.includes(name)) {
+            list.push(name);
+            saveStaffList(list);
+          }
+          renderStaffSelect(name);
+        };
+        $("removeStaffBtn").onclick = () => {
+          const current = $("staff").value;
+          if (!current) return alert("削除する担当者をプルダウンから選択してください。");
+          const list = getStaffList();
+          if (list.length <= 1) return alert("担当者が1名のみのため削除できません。");
+          if (!confirm(`「${current}」を担当者一覧から削除しますか？`)) return;
+          saveStaffList(list.filter((name) => name !== current));
+          renderStaffSelect("");
+        };
+
+        $("addBlockBtn").onclick = () => addBlock("15:00", getCategories()[0] || "事務", "");
+        $("addCategoryBtn").onclick = () => {
+          const name = (prompt("追加する項目名を入力してください（例：窯詰め、梱包、清掃）") || "").trim();
+          if (!name) return;
+          const cats = getCategories();
+          if (!cats.includes(name)) {
+            cats.push(name);
+            saveCategories(cats);
+          }
+          const lastBlock = document.querySelector(".block-box:last-of-type");
+          refreshCategorySelects(lastBlock?.dataset.blockId || null, name);
+        };
+        $("retryBtn").onclick = flushQueue;
+
+        $("submitBtn").onclick = async () => {
+          if (!$("staff").value) return alert("担当者を選択してください。");
+          const blocks = [...document.querySelectorAll(".block-box")].map((r) => ({
+            id: r.dataset.blockId,
+            start: r.querySelector(".b-start").value,
+            category: r.querySelector(".b-cat").value,
+            memo: r.querySelector(".b-memo").value.trim()
+          }));
+          const sketchList = Object.values(sketches);
+          const handoverSketch = sketches.handoverNote?.dataUrl || "";
+          const payload = {
+            workDate: $("workDate").value,
+            staff: $("staff").value,
+            startTime: $("startTime").value,
+            endTime: $("endTime").value,
+            breakMin: $("breakMin").value,
+            customerCount: $("customerCount").value,
+            blocks,
+            salesNote: $("salesNote").value.trim(),
+            officeNote: $("officeNote").value.trim(),
+            handoverNote: $("handoverNote").value.trim(),
+            extraNote: $("extraNote").value.trim(),
+            sketches: sketchList
+          };
+          payload.summaryPng = await buildSummaryPng(payload);
+          payload.sketches = [];
+
+          try {
+            await sendPayload(payload);
+            const msg = `${payload.workDate}（${payload.staff}）：${payload.handoverNote || payload.extraNote || (sketchList.length ? "手書きあり" : "特記事項なし")}`;
+            localStorage.setItem(HANDOVER_KEY, msg);
+            if (handoverSketch) localStorage.setItem(HANDOVER_IMG_KEY, handoverSketch);
+            else localStorage.removeItem(HANDOVER_IMG_KEY);
+            renderLatestHandover();
+            clearForm();
+            alert("保存しました。入力欄をクリアしました。");
+          } catch {
+            const q = getQueue();
+            q.push(payload);
+            setQueue(q);
+            alert("通信できなかったため未送信キューに保存しました。接続後に「未送信を再送」を押してください。");
+          }
+        };
+
+        $("clearBtn").onclick = clearForm;
+      } catch (err) {
+        showError(err && err.message ? err.message : String(err));
+      }
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>
