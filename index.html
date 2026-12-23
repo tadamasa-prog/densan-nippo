@@ -194,7 +194,7 @@
           </select>
           <div class="staff-controls">
             <button type="button" class="mini" id="addStaffBtn">＋ 担当者を追加</button>
-            <button type="button" class="mini danger" id="removeStaffBtn">選択中を削除</button>
+            <button type="button" class="mini danger" id="removeStaffBtn">削除</button>
           </div>
         </div>
         <label>来客・接客数<select id="customerCount"><option value="0">0</option></select></label>
@@ -218,8 +218,8 @@
       <h2>2. 業務ブロック（始めた時間・区分・手書き）</h2>
       <div id="blocksContainer"></div>
       <div class="toolbar-row">
-        <button type="button" id="addBlockBtn">＋ ブロックを追加</button>
-        <button type="button" id="addCategoryBtn">＋ 項目を追加</button>
+        <button type="button" id="addBlockBtn">＋ 追加</button>
+        <button type="button" id="addCategoryBtn">項目を追加</button>
       </div>
     </section>
 
@@ -292,7 +292,7 @@
     window.addEventListener("unhandledrejection", (e) => showError(e.reason?.message || String(e.reason)));
 
     const GAS_URL = "https://script.google.com/macros/s/AKfycbyX-AKIlngwFnUIRNcLECrHURPKtz8zqYUJzf-Zh047Y-yDzbGX-AKwnaxv4D2so8xI/exec";
-    const QUEUE_KEY = "nippo_queue_v1";
+    const QUEUE_KEY = "nippo_queue_v2";
     const HANDOVER_KEY = "nippo_latest_handover_v1";
     const HANDOVER_IMG_KEY = "nippo_latest_handover_img_v1";
     const CATEGORIES_KEY = "nippo_categories_v1";
@@ -316,8 +316,7 @@
     function safeJsonGet(key, fallback) {
       try {
         const raw = localStorage.getItem(key);
-        if (!raw) return fallback;
-        return JSON.parse(raw);
+        return raw ? JSON.parse(raw) : fallback;
       } catch {
         return fallback;
       }
