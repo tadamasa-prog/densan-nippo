@@ -201,7 +201,7 @@
       </div>
       <div class="grid-3" style="margin-top:12px;">
         <label>始業時刻<select id="startTime"><option value="09:00">09:00</option></select></label>
-        <label>終業時刻<select id="endTime"><option value="18:00">18:00</option></select></label>
+        <label>終業時刻<select id="endTime"><option value="17:00">17:00</option></select></label>
         <label>休憩時間
           <select id="breakMin">
             <option value="0">0分</option>
@@ -296,9 +296,9 @@
     const HANDOVER_KEY = "nippo_latest_handover_v1";
     const HANDOVER_IMG_KEY = "nippo_latest_handover_img_v1";
     const CATEGORIES_KEY = "nippo_categories_v1";
-    const STAFF_KEY = "nippo_staff_v1";
+    const STAFF_KEY = "nippo_staff_v2";
     const DEFAULT_CATEGORIES = ["事務", "販売", "休憩"];
-    const DEFAULT_STAFF = ["佐藤（男）", "鈴木（女）", "高橋（女）", "田中（女）", "伊藤（女）"];
+    const DEFAULT_STAFF = ["スタッフ1（仮）"];
 
     const TIME_OPTS = [];
     for (let h = 7; h <= 22; h++) {
@@ -337,6 +337,7 @@
         `<option value="">-- 選択してください --</option>` +
         list.map((name) => `<option value="${name}">${name}</option>`).join("");
       if (selectedValue && list.includes(selectedValue)) sel.value = selectedValue;
+      else if (list.length === 1) sel.value = list[0];
     }
 
     function getCategories() {
@@ -398,10 +399,10 @@
 
     function clearForm() {
       $("workDate").value = new Date().toISOString().slice(0, 10);
-      $("staff").value = "";
+      renderStaffSelect();
       $("customerCount").value = "0";
       $("startTime").value = "09:00";
-      $("endTime").value = "18:00";
+      $("endTime").value = "17:00";
       $("breakMin").value = "60";
       $("salesNote").value = "";
       $("officeNote").value = "";
@@ -579,7 +580,7 @@
         $("workDate").value = new Date().toISOString().slice(0, 10);
         renderStaffSelect();
         fillSelect($("startTime"), TIME_OPTS, "09:00");
-        fillSelect($("endTime"), TIME_OPTS, "18:00");
+        fillSelect($("endTime"), TIME_OPTS, "17:00");
         fillSelect($("customerCount"), Array.from({ length: 101 }, (_, i) => i), 0);
         resetBlocksToDefault();
         renderLatestHandover();
