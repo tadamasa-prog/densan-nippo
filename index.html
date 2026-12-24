@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google" content="notranslate" />
   <title>業務日報（タブレット送信版）</title>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <style>
     :root {
       --bg: #f3f4f6;
@@ -62,9 +63,10 @@
     main {
       max-width: 920px;
       margin: 16px auto 64px;
-      padding: 0 12px;
+      padding: 12px;
       display: grid;
       gap: 14px;
+      background: var(--bg);
     }
     .card {
       background: var(--card);
@@ -152,7 +154,7 @@
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; padding: 12px 24px; min-height: 46px; }
     button.danger { background: #fef2f2; border-color: #fca5a5; color: var(--danger); }
     button.sketch-btn { background: #f8fafc; border-color: #94a3b8; color: #0f172a; }
-    .sketch-preview { max-height: 120px; border: 1px solid var(--border); border-radius: 8px; margin-top: 6px; display: none; }
+    .sketch-preview { max-height: 160px; border: 1px solid var(--border); border-radius: 8px; margin-top: 6px; display: none; }
     .modal {
       position: fixed; inset: 0; background: rgba(0,0,0,.55);
       display: none; align-items: center; justify-content: center; padding: 12px; z-index: 50;
@@ -417,6 +419,23 @@
     }
 
     async function buildSummaryPng(payload) {
+      const target = document.querySelector("main") || document.body;
+
+      if (typeof window.html2canvas === "function") {
+        try {
+          const canvas = await window.html2canvas(target, {
+            scale: 1.5,
+            useCORS: true,
+            backgroundColor: "#f3f4f6",
+            ignoreElements: (el) => el.id === "sketchModal" || el.id === "errBanner"
+          });
+          return canvas.toDataURL("image/png");
+        } catch (e) {
+          console.warn("html2canvas fallback:", e);
+        }
+      }
+
+      // オフライン等でhtml2canvasが使えない場合のフォールバック
       const width = 1080;
       const sketchItems = Array.isArray(payload.sketches) ? payload.sketches : [];
       const blockCount = Array.isArray(payload.blocks) ? payload.blocks.length : 0;
