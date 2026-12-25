@@ -17,7 +17,7 @@
       --danger: #b91c1c;
       --ok: #047857;
     }
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Meiryo", sans-serif;
@@ -417,12 +417,25 @@
     function saveStaffList(list) {
       localStorage.setItem(STAFF_KEY, JSON.stringify(list));
     }
+    function setSelectOptions(sel, values, includeBlank = false) {
+      sel.innerHTML = "";
+      if (includeBlank) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "-- 選択してください --";
+        sel.appendChild(opt);
+      }
+      values.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v;
+        opt.textContent = v;
+        sel.appendChild(opt);
+      });
+    }
     function renderStaffSelect(selectedValue = "") {
       const list = getStaffList();
       const sel = $("staff");
-      sel.innerHTML =
-        `<option value="">-- 選択してください --</option>` +
-        list.map((name) => `<option value="${name}">${name}</option>`).join("");
+      setSelectOptions(sel, list, true);
       if (selectedValue && list.includes(selectedValue)) sel.value = selectedValue;
       else if (list.length === 1) sel.value = list[0];
     }
@@ -440,13 +453,13 @@
         const cur = (newSelectedId && sel.closest(".block-box")?.dataset.blockId === newSelectedId && newValue)
           ? newValue
           : sel.value;
-        sel.innerHTML = cats.map((c) => `<option value="${c}">${c}</option>`).join("");
+        setSelectOptions(sel, cats, false);
         if (cats.includes(cur)) sel.value = cur;
       });
     }
 
     function fillSelect(el, list, def) {
-      el.innerHTML = list.map((v) => `<option value="${v}">${v}</option>`).join("");
+      setSelectOptions(el, list, false);
       if (def !== undefined) el.value = String(def);
     }
 
@@ -456,28 +469,58 @@
       const wrap = document.createElement("div");
       wrap.className = "block-box";
       wrap.dataset.blockId = id;
-      wrap.innerHTML = `
-        <div class="block-row">
-          <select class="b-start" aria-label="開始時刻">${TIME_OPTS.map((t) => `<option ${t === start ? "selected" : ""}>${t}</option>`).join("")}</select>
-          <span class="time-sep">〜</span>
-          <select class="b-end" aria-label="終了時刻">${TIME_OPTS.map((t) => `<option ${t === end ? "selected" : ""}>${t}</option>`).join("")}</select>
-          <select class="b-cat" aria-label="項目">${cats.map((c) => `<option value="${c}" ${c === category ? "selected" : ""}>${c}</option>`).join("")}</select>
-          <input class="memo b-memo" type="text" placeholder="内容" value="${memo}" />
-          <button type="button" class="sketch-btn b-sketch">手書き</button>
-          <button type="button" class="danger b-del">削除</button>
-        </div>
-        <img class="sketch-preview b-preview" alt="ブロック手書き" />
-      `;
-      wrap.querySelector(".b-del").onclick = () => {
+
+      const row = document.createElement("div");
+      row.className = "block-row";
+
+      const startSel = document.createElement("select");
+      startSel.className = "b-start";
+      startSel.setAttribute("aria-label", "開始時刻");
+      fillSelect(startSel, TIME_OPTS, start);
+
+      const sep = document.createElement("span");
+      sep.className = "time-sep";
+      sep.textContent = "〜";
+
+      const endSel = document.createElement("select");
+      endSel.className = "b-end";
+      endSel.setAttribute("aria-label", "終了時刻");
+      fillSelect(endSel, TIME_OPTS, end);
+
+      const catSel = document.createElement("select");
+      catSel.className = "b-cat";
+      catSel.setAttribute("aria-label", "項目");
+      fillSelect(catSel, cats, category);
+
+      const memoInput = document.createElement("input");
+      memoInput.className = "memo b-memo";
+      memoInput.type = "text";
+      memoInput.placeholder = "内容";
+      memoInput.value = memo;
+
+      const sketchBtn = document.createElement("button");
+      sketchBtn.type = "button";
+      sketchBtn.className = "sketch-btn b-sketch";
+      sketchBtn.textContent = "手書き";
+      sketchBtn.addEventListener("click", () => {
+        openSketchFn(id, `${startSel.value}〜${endSel.value} ${catSel.value}`.trim(), wrap);
+      });
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "danger b-del";
+      delBtn.textContent = "削除";
+      delBtn.onclick = () => {
         delete sketches[id];
         wrap.remove();
       };
-      wrap.querySelector(".b-sketch").addEventListener("click", function () {
-        const cat = wrap.querySelector(".b-cat")?.value || "";
-        const st = wrap.querySelector(".b-start")?.value || "";
-        const ed = wrap.querySelector(".b-end")?.value || "";
-        openSketchFn(id, `${st}〜${ed} ${cat}`.trim(), wrap);
-      });
+
+      const previewImg = document.createElement("img");
+      previewImg.className = "sketch-preview b-preview";
+      previewImg.alt = "ブロック手書き";
+
+      row.append(startSel, sep, endSel, catSel, memoInput, sketchBtn, delBtn);
+      wrap.append(row, previewImg);
       $("blocksContainer").appendChild(wrap);
     }
 
@@ -506,7 +549,7 @@
     function setQueue(q) {
       try {
         localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
-      } catch (e) {
+      } catch {
         showError("未送信キューの保存容量が上限を超えました。");
       }
       const badge = $("queueBadge");
