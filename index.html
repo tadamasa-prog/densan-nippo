@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google" content="notranslate" />
-  <title>業務日報（タブレット送信版）</title>
+  <title>業務日報</title>
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <style>
     :root {
@@ -50,7 +50,7 @@
     .queue-pill.ok { background: #d1fae5; color: var(--ok); }
     #errBanner {
       display: none;
-      max-width: 920px;
+      max-width: 960px;
       margin: 12px auto 0;
       padding: 10px 14px;
       border-radius: 10px;
@@ -61,7 +61,7 @@
       white-space: pre-wrap;
     }
     main {
-      max-width: 920px;
+      max-width: 960px;
       margin: 16px auto 64px;
       padding: 12px;
       display: grid;
@@ -94,11 +94,12 @@
     input, select, textarea {
       font: inherit;
       font-size: 16px;
-      padding: 10px 12px;
+      padding: 10px 10px;
       border: 1px solid var(--border);
       border-radius: 8px;
       background: #fff;
       color: var(--text);
+      min-width: 0;
     }
     textarea { min-height: 110px; width: 100%; }
     .staff-controls {
@@ -116,13 +117,24 @@
     }
     .block-row {
       display: grid;
-      grid-template-columns: 116px 140px 1fr auto auto;
-      gap: 8px;
+      grid-template-columns: 96px auto 96px 128px 1fr auto auto;
+      gap: 6px;
       align-items: center;
     }
-    @media (max-width: 720px) {
-      .block-row { grid-template-columns: 1fr 1fr auto auto; }
+    .time-sep {
+      font-weight: 700;
+      color: var(--muted);
+      text-align: center;
+      font-size: 14px;
+    }
+    @media (max-width: 780px) {
+      .block-row {
+        grid-template-columns: 1fr auto 1fr;
+      }
+      .block-row .b-cat { grid-column: 1 / -1; }
       .block-row .memo { grid-column: 1 / -1; }
+      .block-row .b-sketch { grid-column: 1 / 2; }
+      .block-row .b-del { grid-column: 3 / 4; }
     }
     .toolbar-row {
       display: flex;
@@ -145,6 +157,7 @@
       min-height: 40px;
       white-space: nowrap;
     }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     button.mini {
       font-size: 12px;
       padding: 5px 10px;
@@ -154,20 +167,29 @@
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; padding: 12px 24px; min-height: 46px; }
     button.danger { background: #fef2f2; border-color: #fca5a5; color: var(--danger); }
     button.sketch-btn { background: #f8fafc; border-color: #94a3b8; color: #0f172a; }
-    .sketch-preview { max-height: 160px; border: 1px solid var(--border); border-radius: 8px; margin-top: 6px; display: none; }
+    .sketch-preview { max-height: 160px; max-width: 100%; border: 1px solid var(--border); border-radius: 8px; margin-top: 6px; display: none; }
     .modal {
       position: fixed; inset: 0; background: rgba(0,0,0,.55);
       display: none; align-items: center; justify-content: center; padding: 12px; z-index: 50;
     }
     .modal.open { display: flex; }
     .modal-box { background: #fff; border-radius: 12px; padding: 14px; width: 100%; max-width: 720px; }
-    canvas { width: 100%; height: 280px; border: 2px solid var(--border); border-radius: 8px; touch-action: none; background: #fff; }
+    #pad {
+      display: block;
+      width: 100%;
+      height: 280px;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      touch-action: none;
+      background: #fff;
+      margin-top: 8px;
+    }
   </style>
 </head>
 <body>
   <header>
-    <h1>業務日報（タブレット送信版）</h1>
-    <div style="display:flex; gap:8px; align-items:center;">
+    <h1>業務日報</h1>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
       <span id="queueBadge" class="queue-pill ok">未送信: 0件</span>
       <button type="button" id="retryBtn">未送信を再送</button>
     </div>
@@ -192,8 +214,8 @@
         </div>
       </div>
       <div class="grid-3" style="margin-top:12px;">
-        <label>始業時刻<select id="startTime"><option value="09:00">09:00</option></select></label>
-        <label>終業時刻<select id="endTime"><option value="17:00">17:00</option></select></label>
+        <label>始業時刻<select id="startTime"></select></label>
+        <label>終業時刻<select id="endTime"></select></label>
         <label>休憩時間
           <select id="breakMin">
             <option value="0">0分</option>
@@ -207,7 +229,7 @@
     </section>
 
     <section class="card">
-      <h2>2. 業務ブロック（時間・内容）</h2>
+      <h2>2. 業務ブロック（開始〜終了・内容）</h2>
       <div id="blocksContainer"></div>
       <div class="toolbar-row">
         <button type="button" id="addBlockBtn">＋ 追加</button>
@@ -220,7 +242,7 @@
       <div>
         <div class="label-row">
           <span class="label-title">メモ・連絡事項など</span>
-          <button type="button" class="sketch-btn" onclick="openSketch('note', '備考')">手書き</button>
+          <button type="button" class="sketch-btn" onclick="openSketchFn('note', '備考', null)">手書き</button>
         </div>
         <textarea id="note" placeholder="必要なことがあれば記入してください"></textarea>
         <img id="preview_note" class="sketch-preview" alt="備考手書き" />
@@ -236,7 +258,7 @@
   <div class="modal" id="sketchModal">
     <div class="modal-box">
       <strong id="sketchTitle">手書きメモ</strong>
-      <canvas id="pad" width="680" height="280"></canvas>
+      <canvas id="pad"></canvas>
       <div class="actions">
         <button type="button" class="primary" id="saveSketchBtn">この手書きを添付</button>
         <button type="button" id="clearPadBtn">消去</button>
@@ -250,13 +272,13 @@
       const el = document.getElementById("errBanner");
       if (!el) return;
       el.style.display = "block";
-      el.textContent = "画面エラー: " + msg;
+      el.textContent = "エラー: " + msg;
     }
     window.addEventListener("error", (e) => showError(e.message || String(e)));
     window.addEventListener("unhandledrejection", (e) => showError(e.reason?.message || String(e.reason)));
 
     const GAS_URL = "https://script.google.com/macros/s/AKfycbyX-AKIlngwFnUIRNcLECrHURPKtz8zqYUJzf-Zh047Y-yDzbGX-AKwnaxv4D2so8xI/exec";
-    const QUEUE_KEY = "nippo_queue_v3";
+    const QUEUE_KEY = "nippo_queue_v4";
     const CATEGORIES_KEY = "nippo_categories_v1";
     const STAFF_KEY = "nippo_staff_v2";
     const DEFAULT_CATEGORIES = ["事務", "販売", "休憩"];
@@ -268,12 +290,116 @@
         TIME_OPTS.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
       }
     }
+
     const $ = (id) => document.getElementById(id);
     const sketches = {};
     let currentKey = null;
     let currentLabel = null;
+    let currentTargetWrap = null;
     let drawing = false;
     let blockSeq = 0;
+
+    function initPadSize(canvas, ctx) {
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(200, Math.round(rect.width));
+      const h = Math.max(150, Math.round(rect.height));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#111827";
+    }
+
+    function attachPadEvents(canvas, ctx) {
+      let activePointerId = null;
+
+      function getPos(clientX, clientY) {
+        const r = canvas.getBoundingClientRect();
+        return {
+          x: (clientX - r.left) * (canvas.width / r.width),
+          y: (clientY - r.top) * (canvas.height / r.height)
+        };
+      }
+
+      function startStroke(clientX, clientY) {
+        drawing = true;
+        const p = getPos(clientX, clientY);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + 0.1, p.y + 0.1);
+        ctx.stroke();
+      }
+
+      function moveStroke(clientX, clientY) {
+        if (!drawing) return;
+        const p = getPos(clientX, clientY);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+
+      function endStroke() {
+        drawing = false;
+        activePointerId = null;
+      }
+
+      if (window.PointerEvent) {
+        canvas.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          activePointerId = e.pointerId;
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+          startStroke(e.clientX, e.clientY);
+        }, { passive: false });
+
+        canvas.addEventListener("pointermove", (e) => {
+          if (!drawing || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+          e.preventDefault();
+          moveStroke(e.clientX, e.clientY);
+        }, { passive: false });
+
+        canvas.addEventListener("pointerup", endStroke);
+        canvas.addEventListener("pointercancel", endStroke);
+      } else {
+        canvas.addEventListener("touchstart", (e) => {
+          if (!e.touches || !e.touches[0]) return;
+          e.preventDefault();
+          startStroke(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: false });
+        canvas.addEventListener("touchmove", (e) => {
+          if (!e.touches || !e.touches[0]) return;
+          e.preventDefault();
+          moveStroke(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: false });
+        canvas.addEventListener("touchend", endStroke);
+      }
+    }
+
+    function openSketchFn(key, label = "手書きメモ", targetWrap = null) {
+      currentKey = key;
+      currentLabel = label;
+      currentTargetWrap = targetWrap;
+
+      $("sketchTitle").textContent = `手書きメモ（${label}）`;
+      $("sketchModal").classList.add("open");
+
+      const canvas = $("pad");
+      const ctx = canvas.getContext("2d");
+
+      requestAnimationFrame(() => {
+        initPadSize(canvas, ctx);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const existing = sketches[key]?.dataUrl;
+        if (existing) {
+          const img = new Image();
+          img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          img.src = existing;
+        }
+      });
+    }
+    window.openSketch = openSketchFn;
 
     function safeJsonGet(key, fallback) {
       try {
@@ -324,7 +450,7 @@
       if (def !== undefined) el.value = String(def);
     }
 
-    function addBlock(start = "09:00", category = "事務", memo = "") {
+    function addBlock(start = "09:00", end = "12:00", category = "事務", memo = "") {
       const id = `block_${++blockSeq}`;
       const cats = getCategories();
       const wrap = document.createElement("div");
@@ -332,8 +458,10 @@
       wrap.dataset.blockId = id;
       wrap.innerHTML = `
         <div class="block-row">
-          <select class="b-start">${TIME_OPTS.map((t) => `<option ${t === start ? "selected" : ""}>${t}</option>`).join("")}</select>
-          <select class="b-cat">${cats.map((c) => `<option value="${c}" ${c === category ? "selected" : ""}>${c}</option>`).join("")}</select>
+          <select class="b-start" aria-label="開始時刻">${TIME_OPTS.map((t) => `<option ${t === start ? "selected" : ""}>${t}</option>`).join("")}</select>
+          <span class="time-sep">〜</span>
+          <select class="b-end" aria-label="終了時刻">${TIME_OPTS.map((t) => `<option ${t === end ? "selected" : ""}>${t}</option>`).join("")}</select>
+          <select class="b-cat" aria-label="項目">${cats.map((c) => `<option value="${c}" ${c === category ? "selected" : ""}>${c}</option>`).join("")}</select>
           <input class="memo b-memo" type="text" placeholder="内容" value="${memo}" />
           <button type="button" class="sketch-btn b-sketch">手書き</button>
           <button type="button" class="danger b-del">削除</button>
@@ -344,18 +472,19 @@
         delete sketches[id];
         wrap.remove();
       };
-      wrap.querySelector(".b-sketch").onclick = () => {
-        const cat = wrap.querySelector(".b-cat").value;
-        const st = wrap.querySelector(".b-start").value;
-        openSketch(id, `業務_${st}_${cat}`);
-      };
+      wrap.querySelector(".b-sketch").addEventListener("click", function () {
+        const cat = wrap.querySelector(".b-cat")?.value || "";
+        const st = wrap.querySelector(".b-start")?.value || "";
+        const ed = wrap.querySelector(".b-end")?.value || "";
+        openSketchFn(id, `${st}〜${ed} ${cat}`.trim(), wrap);
+      });
       $("blocksContainer").appendChild(wrap);
     }
 
     function resetBlocksToDefault() {
       $("blocksContainer").innerHTML = "";
-      addBlock("09:00", "事務", "");
-      addBlock("13:00", "販売", "");
+      addBlock("09:00", "12:00", "事務", "");
+      addBlock("13:00", "17:00", "販売", "");
     }
 
     function clearForm() {
@@ -375,124 +504,28 @@
       return Array.isArray(q) ? q : [];
     }
     function setQueue(q) {
-      localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+      try {
+        localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+      } catch (e) {
+        showError("未送信キューの保存容量が上限を超えました。");
+      }
       const badge = $("queueBadge");
       badge.textContent = `未送信: ${q.length}件`;
       badge.classList.toggle("ok", q.length === 0);
     }
 
-    function loadImage(src) {
-      return new Promise((resolve) => {
-        if (!src) return resolve(null);
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => resolve(null);
-        img.src = src;
-      });
-    }
-
-    function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
-      const chars = String(text || "").split("");
-      let line = "";
-      let curY = y;
-      for (const ch of chars) {
-        if (ch === "\n") {
-          ctx.fillText(line, x, curY);
-          line = "";
-          curY += lineHeight;
-          continue;
-        }
-        const test = line + ch;
-        if (ctx.measureText(test).width > maxWidth && line) {
-          ctx.fillText(line, x, curY);
-          line = ch;
-          curY += lineHeight;
-        } else {
-          line = test;
-        }
-      }
-      if (line) {
-        ctx.fillText(line, x, curY);
-        curY += lineHeight;
-      }
-      return curY;
-    }
-
-    async function buildSummaryPng(payload) {
+    async function buildSummaryImage() {
       const target = document.querySelector("main") || document.body;
-
-      if (typeof window.html2canvas === "function") {
-        try {
-          const canvas = await window.html2canvas(target, {
-            scale: 1.5,
-            useCORS: true,
-            backgroundColor: "#f3f4f6",
-            ignoreElements: (el) => el.id === "sketchModal" || el.id === "errBanner"
-          });
-          return canvas.toDataURL("image/png");
-        } catch (e) {
-          console.warn("html2canvas fallback:", e);
-        }
+      if (typeof window.html2canvas !== "function") {
+        throw new Error("html2canvasの読み込みに失敗しました。");
       }
-
-      // オフライン等でhtml2canvasが使えない場合のフォールバック
-      const width = 1080;
-      const sketchItems = Array.isArray(payload.sketches) ? payload.sketches : [];
-      const blockCount = Array.isArray(payload.blocks) ? payload.blocks.length : 0;
-      const height = 420 + blockCount * 48 + (payload.note ? 160 : 0) + sketchItems.length * 250;
-
-      const c = document.createElement("canvas");
-      c.width = width;
-      c.height = height;
-      const g = c.getContext("2d");
-
-      g.fillStyle = "#ffffff";
-      g.fillRect(0, 0, width, height);
-
-      g.fillStyle = "#111827";
-      g.font = "bold 28px sans-serif";
-      g.fillText("業務日報", 36, 54);
-
-      g.font = "20px sans-serif";
-      let y = 100;
-      y = wrapText(
-        g,
-        `日付: ${payload.workDate}  /  担当: ${payload.staff}  /  勤務: ${payload.startTime}〜${payload.endTime}（休憩 ${payload.breakMin}分）`,
-        36, y, width - 72, 32
-      );
-
-      y += 14;
-      g.font = "bold 20px sans-serif";
-      g.fillText("業務ブロック（時間・内容）", 36, y);
-      y += 30;
-      g.font = "18px sans-serif";
-      for (const b of payload.blocks || []) {
-        y = wrapText(g, `・${b.start} [${b.category}] ${b.memo || ""}`, 48, y, width - 84, 28);
-      }
-
-      if (payload.note) {
-        y += 16;
-        g.font = "bold 20px sans-serif";
-        g.fillText("備考", 36, y);
-        y += 28;
-        g.font = "18px sans-serif";
-        y = wrapText(g, payload.note, 48, y, width - 84, 26);
-      }
-
-      for (const sk of sketchItems) {
-        const img = await loadImage(sk.dataUrl);
-        if (!img) continue;
-        y += 16;
-        g.font = "bold 18px sans-serif";
-        g.fillText(`手書き: ${sk.label || sk.field}`, 36, y);
-        y += 10;
-        const drawW = width - 72;
-        const drawH = Math.min(220, (img.height / img.width) * drawW);
-        g.drawImage(img, 36, y, drawW, drawH);
-        y += drawH + 12;
-      }
-
-      return c.toDataURL("image/png");
+      const canvas = await window.html2canvas(target, {
+        scale: 1.5,
+        useCORS: true,
+        backgroundColor: "#f3f4f6",
+        ignoreElements: (el) => el.id === "sketchModal" || el.id === "errBanner"
+      });
+      return canvas.toDataURL("image/jpeg", 0.85);
     }
 
     async function sendPayload(payload) {
@@ -507,6 +540,8 @@
     async function flushQueue() {
       const q = getQueue();
       if (!q.length) return;
+      const btn = $("retryBtn");
+      btn.disabled = true;
       const remain = [];
       for (const item of q) {
         try {
@@ -516,6 +551,7 @@
         }
       }
       setQueue(remain);
+      btn.disabled = false;
       alert(remain.length ? `残り ${remain.length} 件が未送信です。` : "未送信データをすべて送信しました。");
     }
 
@@ -530,36 +566,15 @@
 
         const canvas = $("pad");
         const ctx = canvas.getContext("2d");
-        ctx.lineWidth = 3;
-        ctx.lineCap = "round";
-        ctx.strokeStyle = "#111827";
-        function pos(e) {
-          const r = canvas.getBoundingClientRect();
-          const pt = e.touches ? e.touches[0] : e;
-          return {
-            x: (pt.clientX - r.left) * (canvas.width / r.width),
-            y: (pt.clientY - r.top) * (canvas.height / r.height)
-          };
-        }
-        canvas.addEventListener("pointerdown", (e) => { drawing = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
-        canvas.addEventListener("pointermove", (e) => { if (!drawing) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
-        window.addEventListener("pointerup", () => { drawing = false; });
+        attachPadEvents(canvas, ctx);
 
-        window.openSketch = (key, label = "手書きメモ") => {
-          currentKey = key;
-          currentLabel = label;
-          $("sketchTitle").textContent = `手書きメモ（${label}）`;
+        $("clearPadBtn").onclick = () => {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
-          const existing = sketches[key]?.dataUrl;
-          if (existing) {
-            const img = new Image();
-            img.onload = () => ctx.drawImage(img, 0, 0);
-            img.src = existing;
-          }
-          $("sketchModal").classList.add("open");
         };
-        $("clearPadBtn").onclick = () => ctx.clearRect(0, 0, canvas.width, canvas.height);
-        $("closePadBtn").onclick = () => $("sketchModal").classList.remove("open");
+        $("closePadBtn").onclick = () => {
+          currentTargetWrap = null;
+          $("sketchModal").classList.remove("open");
+        };
         $("saveSketchBtn").onclick = () => {
           const url = canvas.toDataURL("image/png");
           sketches[currentKey] = { field: currentKey, label: currentLabel, dataUrl: url };
@@ -568,10 +583,11 @@
             fixedPreview.src = url;
             fixedPreview.style.display = "block";
           } else {
-            const box = document.querySelector(`.block-box[data-block-id="${currentKey}"]`);
+            const box = currentTargetWrap || document.querySelector(`.block-box[data-block-id="${currentKey}"]`);
             const img = box?.querySelector(".b-preview");
             if (img) { img.src = url; img.style.display = "block"; }
           }
+          currentTargetWrap = null;
           $("sketchModal").classList.remove("open");
         };
 
@@ -595,7 +611,7 @@
           renderStaffSelect("");
         };
 
-        $("addBlockBtn").onclick = () => addBlock("15:00", getCategories()[0] || "事務", "");
+        $("addBlockBtn").onclick = () => addBlock("15:00", "17:00", getCategories()[0] || "事務", "");
         $("addCategoryBtn").onclick = () => {
           const name = (prompt("追加する項目名を入力してください（例：窯詰め、梱包、清掃）") || "").trim();
           if (!name) return;
@@ -611,35 +627,36 @@
 
         $("submitBtn").onclick = async () => {
           if (!$("staff").value) return alert("担当者を選択してください。");
-          const blocks = [...document.querySelectorAll(".block-box")].map((r) => ({
-            id: r.dataset.blockId,
-            start: r.querySelector(".b-start").value,
-            category: r.querySelector(".b-cat").value,
-            memo: r.querySelector(".b-memo").value.trim()
-          }));
-          const sketchList = Object.values(sketches);
-          const payload = {
-            workDate: $("workDate").value,
-            staff: $("staff").value,
-            startTime: $("startTime").value,
-            endTime: $("endTime").value,
-            breakMin: $("breakMin").value,
-            blocks,
-            note: $("note").value.trim(),
-            sketches: sketchList
-          };
-          payload.summaryPng = await buildSummaryPng(payload);
-          payload.sketches = [];
+          const btn = $("submitBtn");
+          btn.disabled = true;
+          btn.textContent = "保存中...";
 
           try {
-            await sendPayload(payload);
-            clearForm();
-            alert("保存しました。入力欄をクリアしました。");
-          } catch {
-            const q = getQueue();
-            q.push(payload);
-            setQueue(q);
-            alert("通信できなかったため未送信キューに保存しました。接続後に「未送信を再送」を押してください。");
+            const summaryImage = await buildSummaryImage();
+            const payload = {
+              workDate: $("workDate").value,
+              staff: $("staff").value,
+              startTime: $("startTime").value,
+              endTime: $("endTime").value,
+              breakMin: $("breakMin").value,
+              summaryImage
+            };
+
+            try {
+              await sendPayload(payload);
+              clearForm();
+              alert("保存しました。入力欄をクリアしました。");
+            } catch {
+              const q = getQueue();
+              q.push(payload);
+              setQueue(q);
+              alert("通信できなかったため未送信キューに保存しました。接続後に「未送信を再送」を押してください。");
+            }
+          } catch (imgErr) {
+            showError("画像生成エラー: " + (imgErr.message || String(imgErr)));
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "保存";
           }
         };
 
